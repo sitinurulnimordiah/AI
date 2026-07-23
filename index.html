@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeadFlow CRM - Lightweight Sales Pipeline Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .kanban-col {
+            min-height: calc(100vh - 280px);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-full flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+                    <i class="fa-solid fa-chart-line text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                        LeadFlow CRM
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">v1.0</span>
+                    </h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Simple sales pipeline & client management</p>
+                </div>
+            </div>
+
+            <!-- View Switcher & Actions -->
+            <div class="flex items-center space-x-3">
+                <div class="bg-slate-100 p-1 rounded-xl flex space-x-1 border border-slate-200">
+                    <button onclick="switchView('kanban')" id="nav-kanban" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm">
+                        <i class="fa-solid fa-columns"></i> Kanban Board
+                    </button>
+                    <button onclick="switchView('table')" id="nav-table" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
+                        <i class="fa-solid fa-table-list"></i> Contacts List
+                    </button>
+                </div>
+
+                <div class="hidden md:flex items-center space-x-2 border-l border-slate-200 pl-3">
+                    <button onclick="exportCSV()" class="p-2 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition text-sm" title="Export CSV">
+                        <i class="fa-solid fa-download"></i>
+                    </button>
+                    <label class="p-2 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition text-sm cursor-pointer" title="Import CSV">
+                        <i class="fa-solid fa-upload"></i>
+                        <input type="file" accept=".csv" onchange="importCSV(event)" class="hidden">
+                    </label>
+                </div>
+
+                <button onclick="openAddModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl font-medium text-xs sm:text-sm shadow-md shadow-indigo-100 transition-all flex items-center gap-2 active:scale-95">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Add Lead</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <section class="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3">
+        <div class="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Leads</p>
+                    <p id="stat-total-leads" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+                </div>
+                <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <i class="fa-solid fa-users text-sm"></i>
+                </div>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Pipeline Value</p>
+                    <p id="stat-pipeline-value" class="text-xl font-bold text-slate-900 mt-0.5">$0</p>
+                </div>
+                <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <i class="fa-solid fa-dollar-sign text-sm"></i>
+                </div>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Won Deals</p>
+                    <p id="stat-won-deals" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+                </div>
+                <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <i class="fa-solid fa-trophy text-sm"></i>
+                </div>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Win Rate</p>
+                    <p id="stat-win-rate" class="text-xl font-bold text-slate-900 mt-0.5">0%</p>
+                </div>
+                <div class="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+                    <i class="fa-solid fa-percent text-sm"></i>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col">
+        
+        <!-- Search and Filter Bar -->
+        <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 mb-6 flex flex-col sm:flex-row gap-3 items-center justify-between">
+            <div class="relative w-full sm:w-96">
+                <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                <input type="text" id="search-input" oninput="handleSearch()" placeholder="Search by name, company, email..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <select id="stage-filter" onchange="handleSearch()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="">All Stages</option>
+                    <option value="Lead">Lead</option>
+                    <option value="Contacted">Contacted</option>
+                    <option value="Proposal">Proposal</option>
+                    <option value="Won">Won</option>
+                    <option value="Lost">Lost</option>
+                </select>
+                <button onclick="resetDataModal()" class="px-3 py-2 text-xs font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-xl border border-slate-200 transition" title="Load Demo Data">
+                    <i class="fa-solid fa-rotate-right mr-1"></i> Reset Demo
+                </button>
+            </div>
+        </div>
+
+        <!-- Kanban View Container -->
+        <div id="view-kanban" class="grid grid-cols-1 md:grid-cols-5 gap-4 overflow-x-auto pb-4">
+            <!-- Dynamically injected via JS -->
+        </div>
+
+        <!-- Contacts Table View Container -->
+        <div id="view-table" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex-1 animate-fade-in">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3.5 px-4">Lead Name</th>
+                            <th class="py-3.5 px-4">Company</th>
+                            <th class="py-3.5 px-4">Contact Info</th>
+                            <th class="py-3.5 px-4">Stage</th>
+                            <th class="py-3.5 px-4">Deal Value</th>
+                            <th class="py-3.5 px-4">Created</th>
+                            <th class="py-3.5 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Dynamically injected via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <div id="lead-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-xl max-w-lg w-full overflow-hidden animate-fade-in border border-slate-100">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 id="modal-title" class="font-bold text-slate-900 text-base">Add New Lead</h3>
+                <button onclick="closeModal()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="lead-form" onsubmit="saveLead(event)" class="p-6 space-y-4">
+                <input type="hidden" id="lead-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Full Name *</label>
+                    <input type="text" id="lead-name" required placeholder="e.g. Sarah Jenkins" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Email Address</label>
+                        <input type="email" id="lead-email" placeholder="sarah@example.com" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Phone Number</label>
+                        <input type="text" id="lead-phone" placeholder="+1 (555) 019-2834" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Company Name</label>
+                        <input type="text" id="lead-company" placeholder="Acme Corp" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Deal Value ($)</label>
+                        <input type="number" id="lead-value" min="0" step="1" placeholder="5000" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Pipeline Stage</label>
+                    <select id="lead-stage" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        <option value="Lead">Lead</option>
+                        <option value="Contacted">Contacted</option>
+                        <option value="Proposal">Proposal</option>
+                        <option value="Won">Won</option>
+                        <option value="Lost">Lost</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Notes / Description</label>
+                    <textarea id="lead-notes" rows="3" placeholder="Initial discussion notes or client requirements..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition resize-none"></textarea>
+                </div>
+                <div class="pt-4 flex items-center justify-end space-x-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-md shadow-indigo-100 transition active:scale-95">Save Lead</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="delete-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-xl max-w-sm w-full p-6 text-center animate-fade-in border border-slate-100">
+            <div class="w-12 h-12 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-lg">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="font-bold text-slate-900 text-lg mb-1">Delete Lead?</h3>
+            <p class="text-xs text-slate-500 mb-6">Are you sure you want to delete this contact? This action cannot be undone.</p>
+            <input type="hidden" id="delete-target-id">
+            <div class="flex space-x-3">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+                <button onclick="confirmDelete()" class="flex-1 py-2.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-md shadow-red-100 transition">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-sm flex items-center space-x-3 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-message">Action successful!</span>
+    </div>
+
+    <script>
+        const STAGES = ['Lead', 'Contacted', 'Proposal', 'Won', 'Lost'];
+        const STAGE_CONFIG = {
+            'Lead': { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', dot: 'bg-blue-500', icon: 'fa-user-plus' },
+            'Contacted': { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', dot: 'bg-amber-500', icon: 'fa-comments' },
+            'Proposal': { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', dot: 'bg-purple-500', icon: 'fa-file-invoice-dollar' },
+            'Won': { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', dot: 'bg-emerald-500', icon: 'fa-trophy' },
+            'Lost': { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500', icon: 'fa-circle-xmark' }
+        };
+
+        let leads = [];
+        let currentView = 'kanban';
+
+        // Initialize App on Window Load
+        window.onload = function() {
+            loadLeads();
+            renderApp();
+        };
+
+        function loadLeads() {
+            const stored = localStorage.getItem('leadflow_leads');
+            if (stored) {
+                try {
+                    leads = JSON.parse(stored);
+                } catch(e) {
+                    leads = getInitialDemoLeads();
+                }
+            } else {
+                leads = getInitialDemoLeads();
+                saveToLocalStorage();
+            }
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('leadflow_leads', JSON.stringify(leads));
+        }
+
+        function getInitialDemoLeads() {
+            return [
+                { id: 'lead_1721000001', name: 'Sarah Jenkins', email: 'sarah@acmecorp.com', phone: '+1 (555) 234-5678', company: 'Acme Corp', stage: 'Proposal', value: 8500, notes: 'Interested in enterprise tier subscription.', createdAt: '2026-07-15' },
+                { id: 'lead_1721000002', name: 'Marcus Vance', email: 'marcus@stellartech.io', phone: '+1 (555) 987-6543', company: 'Stellar Tech', stage: 'Lead', value: 3200, notes: 'Inquired via website contact form.', createdAt: '2026-07-20' },
+                { id: 'lead_1721000003', name: 'Elena Rostova', email: 'elena@novadesign.co', phone: '+1 (555) 456-7890', company: 'Nova Design', stage: 'Contacted', value: 5000, notes: 'Introductory discovery call completed.', createdAt: '2026-07-18' },
+                { id: 'lead_1721000004', name: 'David Kim', email: 'david@apexglobal.net', phone: '+1 (555) 321-0987', company: 'Apex Global', stage: 'Won', value: 12000, notes: 'Contract signed and initial payment processed.', createdAt: '2026-07-10' },
+                { id: 'lead_1721000005', name: 'Rachel Green', email: 'rachel@greenecom.com', phone: '+1 (555) 654-3210', company: 'Green Ecom', stage: 'Lost', value: 2500, notes: 'Chose competitor due to lower pricing.', createdAt: '2026-07-05' }
+            ];
+        }
+
+        function switchView(view) {
+            currentView = view;
+            const kanbanBtn = document.getElementById('nav-kanban');
+            const tableBtn = document.getElementById('nav-table');
+            const kanbanView = document.getElementById('view-kanban');
+            const tableView = document.getElementById('view-table');
+
+            if (view === 'kanban') {
+                kanbanBtn.className = "px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm";
+                tableBtn.className = "px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900";
+                kanbanView.classList.remove('hidden');
+                tableView.classList.add('hidden');
+            } else {
+                tableBtn.className = "px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm";
+                kanbanBtn.className = "px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900";
+                tableView.classList.remove('hidden');
+                kanbanView.classList.add('hidden');
+            }
+            renderApp();
+        }
+
+        function renderApp() {
+            updateMetrics();
+            renderKanban();
+            renderTable();
+        }
+
+        function updateMetrics() {
+            const totalLeads = leads.length;
+            const totalValue = leads.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+            const wonLeads = leads.filter(l => l.stage === 'Won').length;
+            const closedLeads = leads.filter(l => l.stage === 'Won' || l.stage === 'Lost').length;
+            const winRate = closedLeads > 0 ? Math.round((wonLeads / closedLeads) * 100) : 0;
+
+            document.getElementById('stat-total-leads').innerText = totalLeads;
+            document.getElementById('stat-pipeline-value').innerText = '$' + totalValue.toLocaleString();
+            document.getElementById('stat-won-deals').innerText = wonLeads;
+            document.getElementById('stat-win-rate').innerText = winRate + '%';
+        }
+
+        function getFilteredLeads() {
+            const search = document.getElementById('search-input').value.toLowerCase();
+            const stageFilter = document.getElementById('stage-filter').value;
+
+            return leads.filter(l => {
+                const matchesSearch = l.name.toLowerCase().includes(search) || 
+                                      (l.company && l.company.toLowerCase().includes(search)) || 
+                                      (l.email && l.email.toLowerCase().includes(search));
+                const matchesStage = stageFilter === '' || l.stage === stageFilter;
+                return matchesSearch && matchesStage;
+            });
+        }
+
+        function renderKanban() {
+            const container = document.getElementById('view-kanban');
+            const filtered = getFilteredLeads();
+
+            container.innerHTML = STAGES.map(stage => {
+                const stageLeads = filtered.filter(l => l.stage === stage);
+                const stageVal = stageLeads.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+                const cfg = STAGE_CONFIG[stage];
+
+                return `
+                    <div class="bg-slate-100/80 rounded-2xl p-3 flex flex-col border border-slate-200/60 kanban-col">
+                        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full ${cfg.dot}"></span>
+                                <h4 class="font-bold text-xs text-slate-700 uppercase tracking-wider">${stage}</h4>
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">${stageLeads.length}</span>
+                            </div>
+                            <span class="text-xs font-semibold text-slate-500">$${stageVal.toLocaleString()}</span>
+                        </div>
+                        <div class="flex-1 space-y-3 overflow-y-auto pr-1">
+                            ${stageLeads.length === 0 ? `
+                                <div class="h-28 flex items-center justify-center border-2 border-dashed border-slate-200 rounded-xl text-slate-400 text-xs font-medium">
+                                    No leads in stage
+                                </div>
+                            ` : stageLeads.map(lead => `
+                                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition group animate-fade-in relative">
+                                    <div class="flex items-start justify-between gap-2 mb-2">
+                                        <h5 onclick="openEditModal('${lead.id}')" class="font-bold text-slate-900 text-sm hover:text-indigo-600 cursor-pointer transition line-clamp-1">${escapeHtml(lead.name)}</h5>
+                                        <div class="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition">
+                                            <button onclick="openEditModal('${lead.id}')" class="p-1 text-slate-400 hover:text-indigo-600 transition text-xs"><i class="fa-solid fa-pen"></i></button>
+                                            <button onclick="promptDelete('${lead.id}')" class="p-1 text-slate-400 hover:text-red-600 transition text-xs"><i class="fa-solid fa-trash"></i></button>
+                                        </div>
+                                    </div>
+                                    ${lead.company ? `<p class="text-xs text-slate-600 font-medium mb-2 flex items-center gap-1.5"><i class="fa-solid fa-building text-slate-400"></i> ${escapeHtml(lead.company)}</p>` : ''}
+                                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
+                                        <span class="font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">$${Number(lead.value || 0).toLocaleString()}</span>
+                                        <div class="flex items-center space-x-1">
+                                            ${stage !== 'Lead' ? `<button onclick="moveStage('${lead.id}', -1)" class="p-1 hover:text-indigo-600 transition" title="Move Back"><i class="fa-solid fa-chevron-left"></i></button>` : ''}
+                                            ${stage !== 'Lost' && stage !== 'Won' ? `<button onclick="moveStage('${lead.id}', 1)" class="p-1 hover:text-indigo-600 transition" title="Move Forward"><i class="fa-solid fa-chevron-right"></i></button>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            const filtered = getFilteredLeads();
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center py-12 text-slate-400 text-sm font-medium">
+                            No matching leads found.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(lead => {
+                const cfg = STAGE_CONFIG[lead.stage] || STAGE_CONFIG['Lead'];
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3 px-4 font-semibold text-slate-900">
+                            <div onclick="openEditModal('${lead.id}')" class="hover:text-indigo-600 cursor-pointer">${escapeHtml(lead.name)}</div>
+                            <div class="text-xs text-slate-400 font-normal sm:hidden">${escapeHtml(lead.company || 'No company')}</div>
+                        </td>
+                        <td class="py-3 px-4 text-slate-600 hidden sm:table-cell">${escapeHtml(lead.company || '-')}</td>
+                        <td class="py-3 px-4 text-slate-600 text-xs">
+                            <div>${escapeHtml(lead.email || '-') }</div>
+                            <div class="text-slate-400">${escapeHtml(lead.phone || '-')}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.text} border ${cfg.border}">
+                                <span class="w-1.5 h-1.5 rounded-full ${cfg.dot}"></span>
+                                ${lead.stage}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 font-semibold text-slate-900">$${Number(lead.value || 0).toLocaleString()}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500 hidden md:table-cell">${lead.createdAt || '-'}</td>
+                        <td class="py-3 px-4 text-right space-x-1">
+                            <button onclick="openEditModal('${lead.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition" title="Edit Lead"><i class="fa-solid fa-pen text-xs"></i></button>
+                            <button onclick="promptDelete('${lead.id}')" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete Lead"><i class="fa-solid fa-trash text-xs"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function handleSearch() {
+            renderKanban();
+            renderTable();
+        }
+
+        function openAddModal() {
+            document.getElementById('modal-title').innerText = 'Add New Lead';
+            document.getElementById('lead-form').reset();
+            document.getElementById('lead-id').value = '';
+            document.getElementById('lead-stage').value = 'Lead';
+            document.getElementById('lead-modal').classList.remove('hidden');
+        }
+
+        function openEditModal(id) {
+            const lead = leads.find(l => l.id === id);
+            if (!lead) return;
+
+            document.getElementById('modal-title').innerText = 'Edit Lead';
+            document.getElementById('lead-id').value = lead.id;
+            document.getElementById('lead-name').value = lead.name;
+            document.getElementById('lead-email').value = lead.email || '';
+            document.getElementById('lead-phone').value = lead.phone || '';
+            document.getElementById('lead-company').value = lead.company || '';
+            document.getElementById('lead-value').value = lead.value || 0;
+            document.getElementById('lead-stage').value = lead.stage || 'Lead';
+            document.getElementById('lead-notes').value = lead.notes || '';
+            document.getElementById('lead-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('lead-modal').classList.add('hidden');
+        }
+
+        function saveLead(event) {
+            event.preventDefault();
+            const id = document.getElementById('lead-id').value;
+            const name = document.getElementById('lead-name').value.trim();
+            const email = document.getElementById('lead-email').value.trim();
+            const phone = document.getElementById('lead-phone').value.trim();
+            const company = document.getElementById('lead-company').value.trim();
+            const value = Number(document.getElementById('lead-value').value) || 0;
+            const stage = document.getElementById('lead-stage').value;
+            const notes = document.getElementById('lead-notes').value.trim();
+
+            if (!name) {
+                showToast('Lead name is required!', 'error');
+                return;
+            }
+
+            if (id) {
+                // Update
+                const index = leads.findIndex(l => l.id === id);
+                if (index !== -1) {
+                    leads[index] = { ...leads[index], name, email, phone, company, value, stage, notes };
+                    showToast('Lead updated successfully!');
+                }
+            } else {
+                // Create
+                const newLead = {
+                    id: 'lead_' + Date.now(),
+                    name, email, phone, company, value, stage, notes,
+                    createdAt: new Date().toISOString().split('T')[0]
+                };
+                leads.unshift(newLead);
+                showToast('New lead added successfully!');
+            }
+
+            saveToLocalStorage();
+            closeModal();
+            renderApp();
+        }
+
+        function moveStage(id, direction) {
+            const lead = leads.find(l => l.id === id);
+            if (!lead) return;
+
+            const currentIndex = STAGES.indexOf(lead.stage);
+            const newIndex = currentIndex + direction;
+
+            if (newIndex >= 0 && newIndex < STAGES.length) {
+                lead.stage = STAGES[newIndex];
+                saveToLocalStorage();
+                renderApp();
+                showToast(`Lead moved to ${lead.stage}`);
+            }
+        }
+
+        function promptDelete(id) {
+            document.getElementById('delete-target-id').value = id;
+            document.getElementById('delete-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').classList.add('hidden');
+        }
+
+        function confirmDelete() {
+            const id = document.getElementById('delete-target-id').value;
+            leads = leads.filter(l => l.id !== id);
+            saveToLocalStorage();
+            closeDeleteModal();
+            renderApp();
+            showToast('Lead deleted successfully!');
+        }
+
+        function resetDataModal() {
+            if (confirm("Reset leads to default demo data?")) {
+                leads = getInitialDemoLeads();
+                saveToLocalStorage();
+                renderApp();
+                showToast('Reset to demo data!');
+            }
+        }
+
+        function exportCSV() {
+            if (leads.length === 0) {
+                showToast('No leads to export!', 'error');
+                return;
+            }
+            const headers = ['ID', 'Name', 'Email', 'Phone', 'Company', 'Stage', 'Value', 'CreatedAt', 'Notes'];
+            const rows = leads.map(l => [
+                l.id,
+                `"${(l.name || '').replace(/"/g, '""')}"`,
+                `"${(l.email || '').replace(/"/g, '""')}"`,
+                `"${(l.phone || '').replace(/"/g, '""')}"`,
+                `"${(l.company || '').replace(/"/g, '""')}"`,
+                l.stage,
+                l.value || 0,
+                l.createdAt || '',
+                `"${(l.notes || '').replace(/"/g, '""')}"`
+            ]);
+
+            const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `leadflow_export_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('Leads exported as CSV!');
+        }
+
+        function importCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const lines = text.split('\n');
+                if (lines.length < 2) {
+                    showToast('Invalid CSV file format!', 'error');
+                    return;
+                }
+
+                let importedCount = 0;
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    // Simple CSV parsing
+                    const cols = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || line.split(',');
+                    if (cols.length >= 2) {
+                        const name = (cols[1] || '').replace(/"/g, '').trim();
+                        if (name) {
+                            leads.unshift({
+                                id: 'lead_' + Date.now() + '_' + i,
+                                name: name,
+                                email: (cols[2] || '').replace(/"/g, '').trim(),
+                                phone: (cols[3] || '').replace(/"/g, '').trim(),
+                                company: (cols[4] || '').replace(/"/g, '').trim(),
+                                stage: STAGES.includes((cols[5] || '').replace(/"/g, '').trim()) ? (cols[5] || '').replace(/"/g, '').trim() : 'Lead',
+                                value: Number((cols[6] || '').replace(/"/g, '')) || 0,
+                                createdAt: (cols[7] || '').replace(/"/g, '').trim() || new Date().toISOString().split('T')[0],
+                                notes: (cols[8] || '').replace(/"/g, '').trim()
+                            });
+                            importedCount++;
+                        }
+                    }
+                }
+                saveToLocalStorage();
+                renderApp();
+                showToast(`Successfully imported ${importedCount} leads!`);
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+
+            msgEl.innerText = message;
+            if (type === 'error') {
+                iconEl.className = 'fa-solid fa-circle-exclamation text-rose-400';
+            } else {
+                iconEl.className = 'fa-solid fa-circle-check text-emerald-400';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
